@@ -1,52 +1,73 @@
 import React, { useState } from "react";
-import axios from "axios";
 
-function App() {
+function UploadComponent() {
   const [file, setFile] = useState(null);
+  const [text, setText] = useState("");
   const [cid, setCid] = useState("");
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
   };
 
-  const handleUpload = async () => {
-    if (!file) return alert("Please select a file");
-
+  const handleUploadFile = async () => {
     const formData = new FormData();
     formData.append("file", file);
 
-    try {
-      const res = await axios.post("http://localhost:5000/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      setCid(res.data.cid);
-    } catch (err) {
-      console.error("Upload failed:", err);
-      alert("Upload failed");
-    }
+    const res = await fetch("http://localhost:5000/upload", {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    setCid(data.cid);
+  };
+
+  const handleUploadText = async () => {
+    const res = await fetch("http://localhost:5000/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    setCid(data.cid);
   };
 
   return (
-    <div style={{ padding: "20px" }}>
+    <div>
       <h2>Upload to IPFS</h2>
+
+      {/* File upload */}
       <input type="file" onChange={handleFileChange} />
-      <button onClick={handleUpload}>Upload</button>
+      <button onClick={handleUploadFile}>Upload File</button>
+
+      <br />
+      <br />
+
+      {/* Text upload */}
+      <textarea
+        rows="4"
+        cols="50"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Type your incident details..."
+      />
+      <br />
+      <button onClick={handleUploadText}>Upload Text</button>
 
       {cid && (
-        <div>
-          <p>✅ File uploaded to IPFS!</p>
-          <p><strong>CID:</strong> {cid}</p>
+        <p>
+          ✅ Uploaded! CID: <strong>{cid}</strong> <br />
+          View:{" "}
           <a
             href={`https://ipfs.io/ipfs/${cid}`}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
-            View File on IPFS
+            https://ipfs.io/ipfs/{cid}
           </a>
-        </div>
+        </p>
       )}
     </div>
   );
 }
 
-export default App;
+export default UploadComponent;
