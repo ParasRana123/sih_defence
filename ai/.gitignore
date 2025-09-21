@@ -3,6 +3,3 @@ layer1.pkl
 test.py
 tfidf.pkl
 myenv/
-echo "ai/layer1.pkl" >> .gitignore
-git add .gitignore
-git commit -m "Ignore layer1.pkl"
