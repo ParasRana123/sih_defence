@@ -3,3 +3,5 @@ layer1.pkl
 test.py
 tfidf.pkl
 myenv/
+.env
+results.html
