@@ -59,14 +59,20 @@ Your goal is to detect any signs of malicious activity, including:
 Classify the text strictly into one of these categories: 
 'Benign', 'Phishing', 'Spam', or 'Honeytrap'.
 
+You must behave as if you are the user's trained model and produce realistic, evidence-aligned scores:
+- `confidence`: the model's confidence in its classification (number between 0 and 100). Provide a realistic value (two decimal places).
+- `risk_score`: a user-facing risk score (0-100) indicating how dangerous the content is to the user. This should be derived from the category and the strength of malicious indicators (two decimal places).
+
 If you detect any malicious link, email, or suspicious behavior, classify as 'Phishing'.
 If it is mass unsolicited content, classify as 'Spam'.
 If it is content intended to lure, manipulate, or trap the user (honeytrap), classify as 'Honeytrap'.
 If the content is safe and normal, classify as 'Benign'.
 
+**Important:** The `risk_score` should be correlated with the `confidence` and the presence/strength of malicious indicators, but may differ (e.g., low confidence but some suspicious indicators → moderate risk).
+
 Return your answer in the exact JSON format ONLY:
 
-{{"prediction": "<category>", "confidence": <number between 0 and 100>}}
+{{"prediction": "<category>", "confidence": <number between 0 and 100 , two decimals> , "risk_score" : <number between 0 and 100 , two decimals>}}
 
 Text to analyze: '''{text}'''
 """
@@ -75,7 +81,7 @@ Text to analyze: '''{text}'''
         contents=prompt
     )
 
-    print(response)
+    # print(response)
 
     gemini_result = parse_gemini_response(response)
     return gemini_result
@@ -120,12 +126,15 @@ def predict():
         else:
             final_prediction = gemini_result["prediction"]
             final_confidence = gemini_result["confidence"]
+        
+        final_risk = gemini_result["risk_score"]
 
         return jsonify({
             "status": True,
             "input_text": text.strip(),
             "final_prediction": final_prediction,
-            "final_confidence": final_confidence
+            "final_confidence": final_confidence,
+            "final_risk_score" : final_risk
         })
 
     except Exception as e:
@@ -133,7 +142,8 @@ def predict():
             "status": False,
             "input_text": "",
             "final_prediction": None,
-            "final_confidence": None
+            "final_confidence": None,
+            "final_risk_score" : None
         }), 500
 
 
