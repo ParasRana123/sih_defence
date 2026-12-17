@@ -58,6 +58,55 @@ For UI design details, see [frontend/DESIGN.md](./frontend/DESIGN.md) and the in
 
 ---
 
+## ML Model Performance (Phase 1 & Phase 2)
+
+NetGenX evaluates threats through a two-phase machine learning pipeline (configured for `scikit-learn==1.6.1`, metrics recorded in [ml_service/models/metrics.json](./ml_service/models/metrics.json) and [ml_service/models/conversation_metrics.json](./ml_service/models/conversation_metrics.json)):
+
+### Phase 1 — Level-1 Single-Message & File Risk Engine (`ml_service/train.py`)
+
+Uses word 1–2gram TF-IDF + char 2–5gram TF-IDF + 21 defence threat indicators feeding two heads:
+- **Category Head (6 classes):** Soft-voting ensemble of `LogisticRegression` + sigmoid-calibrated `LinearSVC` *(replaced the earlier Random Forest prototype)*.
+- **Severity Head (`LOW` / `MEDIUM` / `HIGH`):** Multinomial `LogisticRegression` producing expected-severity risk scores (`0–100`).
+
+#### Overall Evaluation Summary
+
+| Evaluation Split | Samples (`n`) | Category Accuracy | Category Macro F1 | Band Accuracy | Band Macro Precision | Band Macro Recall | Band Macro F1 |
+|---|---|---|---|---|---|---|---|
+| **5-Fold Stratified CV** | `5,351` | `99.55%` | `99.57%` | `98.82%` | `98.29%` | `98.93%` | `98.60%` |
+| **Held-Out `challenge_set.csv`** | `44` | `100.00%` | `100.00%` | — | — | — | — |
+| **Held-Out `challenge_set_v2.csv`** | `30` | `100.00%` | `100.00%` | — | — | — | — |
+| **Held-Out `eval_realworld.csv`** | `47` | `100.00%` | `100.00%` | `93.62%` | `96.15%` | `88.89%` | `91.29%` |
+
+- **Held-out Category Precision / Recall / F1:** `100.00%` across all 6 categories (`Benign`, `Honeytrap`, `Phishing`, `Malware`, `Blackmail`, `OPSEC`) on `challenge_set.csv`, `challenge_set_v2.csv`, and `eval_realworld.csv`, with `0.00%` benign false alarms at `>= 40`.
+- **CV Escalation Performance:** `99.63%` threats flagged (`>= 40`), `0.27%` benign false alarms, `98.07%` high-severity escalation recall (`>= 80`), and `0.03%` non-high false escalations.
+
+#### Phase 1 Per-Band Precision, Recall & F1
+
+| Split | Band | Support | Precision | Recall | F1-Score |
+|---|---|---|---|---|---|
+| **5-Fold CV (`n = 5,351`)** | `LOW` | `1,835` | `99.29%` | `99.73%` | `99.51%` |
+| **5-Fold CV (`n = 5,351`)** | `MEDIUM` | `1,080` | `95.62%` | `98.98%` | `97.27%` |
+| **5-Fold CV (`n = 5,351`)** | `HIGH` | `2,436` | `99.96%` | `98.07%` | `99.01%` |
+| **Held-Out `eval_realworld.csv` (`n = 47`)** | `LOW` | `15` | `100.00%` | `100.00%` | `100.00%` |
+| **Held-Out `eval_realworld.csv` (`n = 47`)** | `MEDIUM` | `9` | `100.00%` | `66.67%` | `80.00%` |
+| **Held-Out `eval_realworld.csv` (`n = 47`)** | `HIGH` | `23` | `88.46%` | `100.00%` | `93.88%` |
+
+### Phase 2 — Chat-History Engine with ConvoSentinel-Style RAG + `HistGradientBoostingClassifier` (`ml_service/train_conversation.py`)
+
+Combines 54 Level-1 & 5-Layer Shield trajectory features with 10 TF-IDF + 128-d LSA cosine k-NN RAG retrieval features in a 5-member bagged, monotone-constrained ordinal `HistGradientBoostingClassifier`.
+
+- **Synthetic Holdout (`n = 4,000` conversations):** Tier Accuracy **`97.00%`**, Tier Macro F1 **`96.76%`**, Score-Band Accuracy **`96.35%`**, Band Macro Precision **`96.25%`**, Band Macro Recall **`95.74%`**, Band Macro F1 **`95.98%`**.
+
+| Holdout Band (`n = 4,000`) | Support | Precision | Recall | F1-Score |
+|---|---|---|---|---|
+| `LOW` | `1,726` | `95.26%` | `97.86%` | `96.54%` |
+| `MEDIUM` | `964` | `93.72%` | `91.29%` | `92.49%` |
+| `HIGH` | `1,310` | `99.77%` | `98.09%` | `98.92%` |
+
+- **160 Hand-Written Conversations Benchmark (never trained on):** Band accuracy **`135 / 160` (`84.38%`)** and CERT-Army escalation accuracy **`147 / 160` (`91.88%`)** with RAG enabled (improving over `131 / 160` and `144 / 160` before RAG, reducing false escalations from `11` to `7`).
+
+---
+
 ## Application Workflow
 
 1. **Authenticate (`/auth`):** Sign in as Defence Personnel (`officer@army.mil`) or a CERT-Army Official (`ARMY-CERT-01`) with optional SMS 2FA OTP, or register a new personnel account.
